@@ -170,7 +170,9 @@ summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}
     <div id="gSignin" hidden>
       <h2>Bosse plus que ton pote.</h2>
       <p>Chrono de révision, rangs de Skibidi à LOUISE, et vos notes Pronote face à face.</p>
-      <button class="go gbtn" id="google" type="button"><i aria-hidden="true"></i>Continuer avec Google</button>
+      <label for="email">Ton e-mail</label>
+      <input id="email" type="email" autocomplete="email" placeholder="prenom@exemple.fr">
+      <button class="go" id="mailBtn" type="button">Recevoir mon lien de connexion</button>
       <p class="msg" id="gmsg"></p>
     </div>
     <div id="gJoin" hidden>
@@ -436,10 +438,14 @@ seg($('#durs'),'d',v=>{$('#mins').value=v});
 seg($('#coefs'),'c',v=>{$('#coef').value=v});
 $('#mins').addEventListener('input',()=>$('#durs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.d===$('#mins').value)));
 
-$('#google').addEventListener('click',async()=>{
-  if(!sb)return;$('#gmsg').textContent='Redirection vers Google…';
-  const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
-  if(error)$('#gmsg').textContent='Connexion impossible : '+error.message});
+$('#mailBtn').addEventListener('click',async()=>{
+  const email=$('#email').value.trim(),m=$('#gmsg');
+  if(!sb||busy)return;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent='Entre une adresse e-mail valide.';$('#email').focus();return}
+  busy=true;$('#mailBtn').disabled=true;m.textContent='Envoi du lien…';
+  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+  busy=false;$('#mailBtn').disabled=false;
+  m.textContent=error?(/rate|limit/i.test(error.message)?'Trop d\'e-mails envoyés, réessaie dans une heure.':'Envoi impossible : '+error.message):`Lien envoyé à ${email}. Ouvre-le sur cet appareil pour te connecter, et regarde aussi dans les spams.`});
+$('#email').addEventListener('keydown',e=>{if(e.key==='Enter')$('#mailBtn').click()});
 $('#logout').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
 $('#joinBtn').addEventListener('click',async()=>{
   const code=$('#code').value.trim(),n=$('#pseudo').value.trim(),m=$('#jmsg');
@@ -585,7 +591,7 @@ async function onSession(s){
   try{await enter()}catch(e){status('Impossible de charger le duel : '+(e.message||'erreur'))}}
 function init(){
   if(!sb){status('Configuration manquante : remplis config.js.');return}
-  if(new URLSearchParams(location.hash.slice(1)).get('error_description'))status('Connexion Google refusée : '+new URLSearchParams(location.hash.slice(1)).get('error_description'));
+  if(new URLSearchParams(location.hash.slice(1)).get('error_description'))status('Connexion refusée : '+new URLSearchParams(location.hash.slice(1)).get('error_description'));
   let last;sb.auth.onAuthStateChange((ev,s)=>{const id=s?.user?.id||null;if(ev!=='TOKEN_REFRESHED'&&id!==last){last=id;setTimeout(()=>onSession(s),0)}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&joined)loadAll().catch(()=>{})})}
 $('#ladder').innerHTML=TIERS.map((t,i)=>`<div>${badge(i,'mini')}<span><b>${esc(t[0])}</b><small>${t[1]?`${t[1].toLocaleString('fr-FR')} XP · ${fmt(t[1])}`:'départ'}</small></span></div>`).join('');
