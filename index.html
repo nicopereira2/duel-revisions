@@ -324,7 +324,8 @@ const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y
 const fmt=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?`${h} h${r?' '+pad(r):''}`:`${r} min`};
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:NaN};
 const CFG=window.DUEL_CONFIG||{};
-const sb=window.supabase&&CFG.supabaseUrl?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
+const mem={},store={getItem:k=>{if(k in mem)return mem[k];try{return localStorage.getItem(k)}catch(_){return null}},setItem:(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v)}catch(_){}},removeItem:k=>{delete mem[k];try{localStorage.removeItem(k)}catch(_){}}};
+const sb=window.supabase&&CFG.supabaseUrl?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{storage:store}}):null;
 let me=null,session=null,joined=false,pronote=null,players={},entries=[],period='week',sortBy='time',pendingDel=null,busy=false,chan=null,reloadT=0;
 const ok=async p=>{const {data,error}=await p;if(error)throw error;return data};
 
@@ -453,7 +454,7 @@ $('#joinBtn').addEventListener('click',async()=>{
   if(!n){m.textContent='Choisis un pseudo.';$('#pseudo').focus();return}
   if(busy)return;busy=true;$('#joinBtn').disabled=true;m.textContent='';
   try{await ok(sb.rpc('duel_join',{p_code:code,p_pseudo:n.slice(0,20)}));await enter()}
-  catch(e){m.textContent=/code invalide/.test(e.message||'')?'Code d\'invitation incorrect.':'Ça n\'a pas marché : '+(e.message||'réessaie')}
+  catch(e){m.textContent=/code invalide/.test(e.message||'')?'Code d\'invitation incorrect.':/permission denied|JWT/i.test(e.message||'')?'Ta connexion a été perdue. Redemande un lien et ouvre-le dans Safari ou Chrome, pas dans l\'appli Gmail.':'Ça n\'a pas marché : '+(e.message||'réessaie')}
   finally{busy=false;$('#joinBtn').disabled=false}});
 
 $('#form').addEventListener('submit',async e=>{
